@@ -1,4 +1,6 @@
-;;;undo buffer limit
+;;; -*- lexical-binding: t; -*-
+
+;;;buffer-limit
 (setq undo-limit 40000000000)
 (setq undo-strong-limit 400000000)
 
@@ -13,8 +15,8 @@
 (setq is-windows (equal system-type 'windows-nt))
 
 ;;;change font
-(when is-windows (add-to-list 'default-frame-alist '(font . "JetBrains Mono-10"))
-  (setq w32-use-visible-system-caret nil))
+;;;(when is-windows (add-to-list 'default-frame-alist '(font . "JetBrains Mono-10"))
+  ;;;(setq w32-use-visible-system-caret nil))
 
 ;(when is-linux (add-to-list 'default-fram-alist '(font . ""))
 
@@ -33,8 +35,12 @@
 ;;;menu bar mode
 (menu-bar-mode 0)
 
-;;;grep command
-(setq grep-command "grep -nH") 
+;;;grep command on unix-likes
+(setq grep-command "rgrep -nH ") 
+
+;;;grep command on windows
+(when is-windows
+  (setq grep-command "findstr /n /s "))
 
 ;;;tool bar mode
 (tool-bar-mode 0)
@@ -48,6 +54,9 @@
 ;;;auto-save buffers
 (setq auto-save-visited-interval 1)
 (auto-save-visited-mode 1)
+
+;;;imenu-auto-rescan
+(setq imenu-auto-rescan t)
 
 ;;;load theme
 ;(load-theme 'werkor t)
@@ -82,6 +91,14 @@
 (setq ido-everwhere t)
 (require 'project)
 
+;;;repeat mode
+(repeat-mode 1)
+
+(defvar-keymap werkor-isearch-repeat-map
+  :repeat t
+  "s" #'isearch-repeat-forward
+  "r" #'isearch-repeat-backward)
+
 ;;;project markers for root
 (setq project-vc-extra-root-markers '(".dir-locals.el"))
 
@@ -92,8 +109,8 @@
 (global-set-key (kbd "M-F") 'find-file-other-window)
 (global-set-key (kbd "M-b") 'ido-switch-buffer)
 (global-set-key (kbd "M-B") 'ido-switch-buffer-other-window)
-;(global-set-key (kbd "M-n") 'next-error)
-;(global-set-key (kbd "M-p") 'previous-error)
+(global-set-key (kbd "M-n") 'next-error)
+(global-set-key (kbd "M-p") 'previous-error)
 (global-set-key (kbd "C-.") 'imenu)
 (global-set-key (kbd "C-<") 'start-kbd-macro)
 (global-set-key (kbd "C->") 'end-kbd-macro)
@@ -105,17 +122,19 @@
 (global-set-key [escape] nil)
 (global-set-key (kbd "<escape>") 'keyboard-escape-quit)
 ;(global-set-key (kbd "<tab>") 'indent-for-tab-command)
-(global-set-key (kbd "M-m") 'project-compile)
+(global-set-key (kbd "M-m") 'recompile)
 ;(global-set-key (kbd "M-c") 'werkor-add-comment)
 (global-set-key (kbd "C-x C-e") 'dired-jump-other-window)
 (global-set-key (kbd "C-x C-d") 'dired-jump)
+(global-set-key (kbd "C-/") 'undo)
+(global-set-key (kbd "C-\\") 'undo-redo) ; press C-\
 ;;;functions--------------------------------------------
 
 ;;;create project dir-local file-----------------------
 (defun werkor-create-dir-locals ()
   "create a .dir-locals.el file with build commands in current directory"
   (interactive)
-  (with-temp-file ".dir-locals.el"
+  (with-temp-file ".dir-locals.el"`
     (insert "((nil . ((eval . (cond
                    ((eq system-type 'windows-nt)
                     (setq-local compile-command \"build.bat\"))
@@ -138,14 +157,14 @@
   (insert comment-end)
   (backward-whitespace))
 
-;;;replace-in-region
-(defun wekor-replace-in-region (old-word new-word)
+;;;replace-in-region--------------------------------------------------------------
+(defun werkor-replace-in-region (old-string new-string)
         "Perform a replace-string in the current region"
         (interactive "sReplace: \nsReplace : %s With: ")
         (save-excursion (save-restriction
         (narrow-to-region (mark) (point))
         (beginning-of-buffer)
-        (replace-string old-word new-word))))
+        (replace-string old-string new-string))))
 
 (global-set-key (kbd "C-l") 'werkor-replace-in-region)
 (global-set-key (kbd "C-o") 'query-replace)
@@ -226,31 +245,86 @@
 ;;;compile mode stuff
 ;(defun compilation-line-hook ()
 ;        (make-local-variable 'truncate lines)
-;        (setq truncate lines nil)
-;)
+;        (setq truncate lines nil))
 ;(add-hook 'compilation-mode-hook 'compilation-line-hook)
 
 ;;;compile stuff-----------------------
 (setq werkor-makefile "build.sh")
 (when is-windows
-        (setq werkor-makefile ".\build.bat")
-)
+        (setq werkor-makefile ".\build.bat"))
 
 ;;;project-compile-------------------------------
 (defun werkor-project-compile ()
   (interactive)
   (project-compile))
 
+;;;open next line---------------------------------------
+(defun werkor-open-line ()
+  (interactive)
+  (end-of-line)
+  (newline))
 
+;;;open prev line------------------------------------
+(defun werkor-open-prev-line ()
+  (interactive)
+  (previous-line)
+  (end-of-line)
+  (newline))
 
+;;;werkor-modal-open-line---------------------------------
+(defun werkor-modal-open-line ()
+  (interactive)
+  (when (bound-and-true-p werkor-modal-mode)
+  (werkor-modal-mode 0))
+  (werkor-open-line))
+
+;;;werkor-modal-open-prev-line----------------------------
+(defun werkor-modal-open-prev-line ()
+  (interactive)
+  (when (bound-and-true-p werkor-modal-mode)
+  (werkor-modal-mode 0))
+  (werkor-open-prev-line))
+
+;;;TODO(werkor):figure out how to make these work correctly
+;;;they dont exit the modal mode then execute the corresponding command
+;;;werkor-modal-query-replace------------------------------
+(defun werkor-modal-query-replace ()
+  (interactive)
+  (when (bound-and-true-p werkor-modal-mode)
+  (werkor-modal-mode 0))
+  (call-interactively #'query-replace))
+
+;;;werkor-modal-isearch-forward----------------------------
+(defun werkor-modal-isearch-forward ()
+  (interactive)
+  (when (bound-and-true-p werkor-modal-mode)
+  (werkor-modal-mode 0))
+  (call-interactively #'isearch-forward))
+
+;;;wekor-compile-----------------------------------------------
+;(defun werkor-compile (arg)
+;  (interactive "P")
+;  (compile arg))
+
+;;;werkor-compile(2)------------------------------------------
+;(defun werkor-compile ()
+;  (interactive)
+;  (compile t))
+
+;;;werkor-compile(3)-------------------------------------------
+(defun werkor-compile ()
+  (interactive)
+  (when (bound-and-true-p werkor-modal-mode) 
+  (werkor-modal-mode 0))
+  (let ((current-prefix-arg '(4)))
+    (call-interactively 'compile)))
 
 ;(defun make-without-asking ()
 ;        "make the current build"
 ;        (interactive)
 ;        (if (werkor-find-project-directory) (compile werkor-makefile))
 ;        (other-window 1)
-; (global-set-key (kbd "M-m") 'make-without-asking)     
-;)
+; (global-set-key (kbd "M-m") 'make-without-asking))
 
 ;;;project directory stuff---------------------------
 (setq compilation-directory-locked nil)
@@ -292,6 +366,7 @@
   "keymap for modal mode.")
 
 ;;;bindings go here
+;;;TODO(werkor): make binds that to S and M on the move keys that do the vim style forward word and beginning/end of line etc
 (define-key werkor-modal-mode-map (kbd "j") 'next-line)
 (define-key werkor-modal-mode-map (kbd "k") 'previous-line)
 (define-key werkor-modal-mode-map (kbd "l") 'forward-char)
@@ -303,24 +378,27 @@
 (define-key werkor-modal-mode-map (kbd "w") 'yank)
 (define-key werkor-modal-mode-map (kbd "RET") 'save-some-buffers)
 (define-key werkor-modal-mode-map (kbd "M-e") 'other-window)
-;(define-key werkor-modal-mode-map (kbd "s") 'isearch-forward)
-;(define-key werkor-modal-mode-map (kbd "o") 'query-replace)
+(define-key werkor-modal-mode-map (kbd "s") 'werkor-modal-isearch-forward)
+(define-key werkor-modal-mode-map (kbd "o") 'werkor-modal-query-replace)
 ;(define-key werkor-modal-mode-map (kbd "v") 'project-find-regexp)
 ;(define-key werkor-modal-mode-map (kbd "c") 'project-query-replace-regexp)
-(define-key werkor-modal-mode-map (kbd "m") 'compile)
+(define-key werkor-modal-mode-map (kbd "M-p") 'werkor-open-line)
+(define-key werkor-modal-mode-map (kbd "p") 'werkor-open-prev-line)
+(define-key werkor-modal-mode-map (kbd "m") 'werkor-compile)
 (define-key werkor-modal-mode-map (kbd "z") 'undo)
 (define-key werkor-modal-mode-map (kbd "x") 'redo)
-;(define-key werkor-modal-mode-map (kbd ".") 'imenu)
-;(define-key werkor-modal-mode-map (kbd "l") 'werkor-add-comment)
+(define-key werkor-modal-mode-map (kbd "SPC") 'set-mark-command)
+;(define-key werkor-modal-mode-map (kbd ".") 'imenu) 
+;(define-key werkor-modal-mode-map (kbd "l") 'werkor-add-comment) 
 
-(define-minor-mode werkor-modal-mode
+(define-minor-mode werkor-modal-mode    
   "werkore modal mode."
   :lighter " [MODAL]"
   :keymap werkor-modal-mode-map
   :global t
   (if werkor-modal-mode
       (set-face-attribute 'cursor nil :background "red")
-    (set-face-attribute 'cursor nil :background "green")))
+    (set-face-attribute 'cursor nil :background "#40FF40")))
 
 (global-set-key (kbd "M-,") 'werkor-modal-mode)
 ;(add-hook 'prog-mode-hook 'werkor-modal-mode)
